@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>MKW Countdown - Service / Event Countdown (free)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f2f2f4; --panel: #ffffff; --text: #1c1c1e; --muted: #6b6b70; --border: #d6d6db; --field: #ffffff;
+    --red: #ff3b30; --green: #1f9d55;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #121214; --panel: #1f1f22; --text: #f2f2f4; --muted: #a0a0a8; --border: #3a3a40; --field: #2a2a2e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.4 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  header { max-width: 1100px; margin: 0 auto; padding: 16px 16px 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; margin: 0; }
+  header p { margin: 0; color: var(--muted); }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+
+  .preview { width: 100%; max-width: 960px; margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,.25); }
+  .show-row { display: flex; justify-content: center; margin: 16px 0 24px; }
+  .btn-show { background: var(--red); color: #fff; border: 0; border-radius: 12px; font: 700 20px/1 inherit; font-family: inherit; padding: 18px 28px; min-height: 60px; cursor: pointer; }
+  .btn-show:hover { filter: brightness(1.08); }
+
+  /* Show screen (used for preview and show mode) */
+  #stage { position: relative; width: 100%; height: 100%; container-type: size; background: #000; color: #fff;
+    font-family: 'Inter', system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; padding: 4cqh 4cqw; text-align: center; overflow: hidden; }
+  #stage img.logo { max-height: 22cqh; max-width: 40cqw; object-fit: contain; }
+  #stage .title { font-size: min(6cqw, 9cqh); font-weight: 600; line-height: 1.15; }
+  #stage .clock { font-size: min(24cqw, 42cqh); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #stage .clock.long { font-size: min(18cqw, 36cqh); }
+  #stage .clock.end { font-size: min(10cqw, 20cqh); white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+  #stage .paused { position: absolute; top: 3cqh; left: 3cqw; font-size: max(10px, 2cqw); background: rgba(0,0,0,.6); color: #fff; padding: .3em .7em; border-radius: .4em; }
+  #stage .wm { position: absolute; right: 2cqw; bottom: 2cqh; font: 600 max(9px, 1.6cqw) 'Inter', system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.45); padding: .3em .6em; border-radius: .4em; opacity: .75; }
+  [hidden] { display: none !important; }
+
+  body.show { overflow: hidden; cursor: none; }
+  body.show #stage { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100vh; height: 100dvh; }
+  body.show #stage * { cursor: none; }
+
+  /* Controls */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { font-size: 18px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .pro { background: var(--green); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; letter-spacing: .04em; }
+  label.f { display: block; margin: 10px 0 4px; font-weight: 600; }
+  input[type=text], input[type=time], input[type=number] {
+    width: 100%; min-height: 44px; padding: 8px 10px; font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+  button.b, label.b, a.b { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 8px 14px; font: inherit; font-weight: 600;
+    color: var(--text); background: var(--field); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; text-decoration: none; }
+  button.b:disabled { cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; cursor: pointer; }
+  .check input { width: 24px; height: 24px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; background: var(--field); }
+  .seg input { width: 20px; height: 20px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .logo-thumb { max-height: 64px; max-width: 160px; background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
+  .status { margin-top: 8px; font-size: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MKW Countdown</h1>
+  <p>Big countdown for your TV or projector. Works offline.</p>
+</header>
+<main>
+  <div class="preview">
+    <div id="stage" aria-live="off">
+      <img class="logo" id="stLogo" alt="" hidden>
+      <div class="title" id="stTitle"></div>
+      <div class="clock" id="stClock">--:--</div>
+      <div class="paused" id="stPaused" hidden>Paused</div>
+      <div class="wm" id="stWm">MKW Countdown</div>
+    </div>
+  </div>
+  <div class="show-row">
+    <button class="btn-show" id="btnShow" type="button">Show on TV (full screen)</button>
+  </div>
+  <p class="muted" style="text-align:center;margin-top:-12px">In show mode: Esc leaves, Space pauses. On a phone, double-tap the screen to leave.</p>
+
+  <div class="cards">
+    <section class="card">
+      <h2>Countdown</h2>
+      <div class="seg" role="radiogroup" aria-label="Countdown type">
+        <label><input type="radio" name="mode" value="time"> At a time</label>
+        <label><input type="radio" name="mode" value="minutes"> For a number of minutes</label>
+      </div>
+      <div id="boxTime">
+        <label class="f" for="inTime">Start time</label>
+        <input type="time" id="inTime">
+      </div>
+      <div id="boxMinutes">
+        <label class="f" for="inMinutes">Minutes</label>
+        <input type="number" id="inMinutes" min="1" max="999" step="1">
+        <div class="row">
+          <button class="b" type="button" id="btnStart">Start</button>
+          <button class="b" type="button" id="btnReset">Reset</button>
+        </div>
+      </div>
+      <p class="muted" id="nextInfo"></p>
+      <label class="f" for="inTitle">Title above the clock</label>
+      <input type="text" id="inTitle" maxlength="120">
+      <label class="f" for="inEnd">Message at zero</label>
+      <input type="text" id="inEnd" maxlength="120">
+      <label class="check"><input type="checkbox" id="inBeep"> Short beep at zero</label>
+      <div class="row"><button class="b" type="button" id="btnTestBeep">Test beep</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Your logo</h2>
+      <p class="muted">PNG works best. A plain white background is removed for you.</p>
+      <div class="row">
+        <label class="b" for="inLogo">Choose logo</label>
+        <input type="file" id="inLogo" accept="image/*" hidden>
+        <button class="b" type="button" id="btnLogoRemove">Remove logo</button>
+      </div>
+      <div class="row"><img id="logoThumb" class="logo-thumb" alt="Your logo" hidden></div>
+      <div class="status" id="logoStatus"></div>
+    </section>
+
+    <section class="card">
+      <h2>Windows app <span class="pro">PRO</span></h2>
+      <p>More in the Windows app (Pro): weekly schedule, rotating messages, colours and fonts, countdown over your slides, no badge.</p>
+      <!-- TODO MK: Gumroad link -->
+      <div class="row"><a class="b" href="#get-pro">Get the Windows app</a></div>
+    </section>
+  </div>
+</main>
+<footer>MKW Countdown (free web version). Settings are saved in this browser only.</footer>
+
+<script>
+const HOLD_MS = 60 * 60 * 1000; // keep the end message this long before moving to the next target
+const DEFAULTS = {
+  mode: 'time', time: '10:00', minutes: 5, minutesTarget: 0,
+  title: 'Service starts in', endMsg: 'Welcome!', beep: true
+};
+
+const $ = id => document.getElementById(id);
+
+function load() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem('sc_settings')) || {}; } catch (e) {}
+  return Object.assign({}, DEFAULTS, s);
+}
+let S = load();
+let logoData = '';
+try { logoData = localStorage.getItem('sc_logo') || ''; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem('sc_settings', JSON.stringify(S)); } catch (e) {}
+}
+
+// ---------- Time maths (always from the clock, never a tick counter) ----------
+function parseHM(str) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(str || '');
+  if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  return (h < 24 && mi < 60) ? [h, mi] : null;
+}
+function nextAtTime(str, now) {
+  const hm = parseHM(str);
+  if (!hm) return 0;
+  const d = new Date(now);
+  d.setHours(hm[0], hm[1], 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1); // passed today -> tomorrow
+  return d.getTime();
+}
+function mode() { return S.mode === 'minutes' ? 'minutes' : 'time'; }
+function computeTarget(now) {
+  if (mode() === 'minutes') return S.minutesTarget || 0;
+  return nextAtTime(S.time, now);
+}
+
+let target = 0;
+let paused = false, pausedRemaining = 0;
+let armed = false; // true once we have seen time left > 0, so the beep plays only on a real zero crossing
+
+function retarget() {
+  target = computeTarget(Date.now());
+  const info = $('nextInfo');
+  if (mode() === 'minutes') {
+    info.textContent = S.minutesTarget ? 'Running. Press Reset to stop.' : 'Press Start (or Show on TV) to begin.';
+  } else if (target) {
+    info.textContent = 'Counting down to ' + new Date(target).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  } else {
+    info.textContent = 'Enter a start time.';
+  }
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function fmt(ms) {
+  const s = Math.ceil(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
+}
+
+function remainingNow(now) {
+  if (paused) return pausedRemaining;
+  if (mode() === 'minutes' && !S.minutesTarget) return Math.max(1, S.minutes) * 60000;
+  return target ? target - now : NaN;
+}
+
+let lastClock = null, lastClass = null;
+function tick() {
+  const now = Date.now();
+  if (!paused && mode() !== 'minutes' && target && now > target + HOLD_MS) retarget();
+  const rem = remainingNow(now);
+  let text, cls;
+  if (isNaN(rem)) { text = '--:--'; cls = 'clock'; }
+  else if (rem <= 0) {
+    text = S.endMsg || 'Welcome!'; cls = 'clock end';
+    if (armed) { armed = false; if (S.beep) beep(); }
+  } else {
+    text = fmt(rem); cls = rem >= 3600000 ? 'clock long' : 'clock';
+    if (!paused) armed = true;
+  }
+  if (text !== lastClock) { $('stClock').textContent = text; lastClock = text; }
+  if (cls !== lastClass) { $('stClock').className = cls; lastClass = cls; $('stTitle').hidden = cls === 'clock end'; }
+}
+
+// ---------- Stage ----------
+function applyStage() {
+  $('stTitle').textContent = S.title;
+  $('stLogo').hidden = !logoData;
+  if (logoData) $('stLogo').src = logoData;
+}
+
+// ---------- Beep ----------
+let ac = null;
+function ensureAudio() {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch (e) {}
+}
+function beep() {
+  ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.value = 880;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(g).connect(ac.destination);
+  o.start(t); o.stop(t + 0.65);
+}
+document.addEventListener('pointerdown', ensureAudio);
+document.addEventListener('keydown', ensureAudio);
+
+// ---------- Show mode ----------
+function startMinutes() {
+  S.minutesTarget = Date.now() + Math.max(1, S.minutes) * 60000;
+  paused = false; $('stPaused').hidden = true;
+  save(); retarget(); tick();
+}
+function enterShow() {
+  ensureAudio();
+  if (mode() === 'minutes' && !S.minutesTarget) startMinutes();
+  if (document.activeElement) document.activeElement.blur();
+  document.body.classList.add('show');
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+}
+function exitShow() {
+  document.body.classList.remove('show');
+  const fs = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fs) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+}
+function togglePause() {
+  const now = Date.now();
+  if (!paused) {
+    const rem = remainingNow(now);
+    if (isNaN(rem) || rem <= 0) return;
+    pausedRemaining = rem; paused = true;
+  } else {
+    paused = false;
+    if (mode() === 'minutes') { S.minutesTarget = now + pausedRemaining; save(); }
+    retarget(); // clock-time mode goes back to the real time left
+  }
+  $('stPaused').hidden = !paused;
+  tick();
+}
+function onFsChange() {
+  if (!(document.fullscreenElement || document.webkitFullscreenElement) && document.body.classList.contains('show')) exitShow();
+}
+document.addEventListener('fullscreenchange', onFsChange);
+document.addEventListener('webkitfullscreenchange', onFsChange);
+document.addEventListener('keydown', e => {
+  if (!document.body.classList.contains('show')) return;
+  if (e.key === 'Escape') { e.preventDefault(); exitShow(); }
+  else if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); togglePause(); }
+});
+$('stage').addEventListener('dblclick', () => { if (document.body.classList.contains('show')) exitShow(); });
+$('btnShow').addEventListener('click', enterShow);
+
+// ---------- Logo ----------
+function processLogo(file, maxSize) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error('read'));
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('decode'));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.max(1, Math.round((img.naturalWidth || maxSize) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || maxSize) * scale));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const d = ctx.getImageData(0, 0, w, h), p = d.data;
+        for (let i = 0; i < p.length; i += 4) {
+          if (p[i] > 235 && p[i + 1] > 235 && p[i + 2] > 235) p[i + 3] = 0;
+        }
+        ctx.putImageData(d, 0, 0);
+        resolve(c.toDataURL('image/png'));
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function storeLogo(data) {
+  try {
+    if (data) localStorage.setItem('sc_logo', data); else localStorage.removeItem('sc_logo');
+    return true;
+  } catch (e) { return false; }
+}
+
+$('inLogo').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = await processLogo(file, 800);
+    logoData = data;
+    $('logoStatus').textContent = storeLogo(data) ? 'Logo saved.' : 'Logo shown, but it is too big to save. Try a smaller file.';
+  } catch (err) { $('logoStatus').textContent = 'That file could not be opened as an image.'; }
+  renderLogo(); applyStage();
+});
+$('btnLogoRemove').addEventListener('click', () => {
+  logoData = ''; storeLogo('');
+  $('logoStatus').textContent = 'Logo removed.';
+  renderLogo(); applyStage();
+});
+function renderLogo() {
+  $('logoThumb').hidden = !logoData;
+  if (logoData) $('logoThumb').src = logoData; else $('logoThumb').removeAttribute('src');
+  $('btnLogoRemove').disabled = !logoData;
+}
+
+// ---------- Countdown card ----------
+function renderMode() {
+  document.querySelectorAll('input[name=mode]').forEach(r => { r.checked = (r.value === mode()); });
+  $('boxTime').hidden = mode() !== 'time';
+  $('boxMinutes').hidden = mode() !== 'minutes';
+}
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+  S.mode = r.value; paused = false; $('stPaused').hidden = true; armed = false;
+  save(); renderMode(); retarget(); tick();
+}));
+$('inTime').addEventListener('change', () => { S.time = $('inTime').value; save(); armed = false; retarget(); tick(); });
+$('inMinutes').addEventListener('input', () => { S.minutes = Math.max(1, Math.round(+$('inMinutes').value || 1)); save(); tick(); });
+$('btnStart').addEventListener('click', startMinutes);
+$('btnReset').addEventListener('click', () => {
+  S.minutesTarget = 0; paused = false; $('stPaused').hidden = true; armed = false;
+  save(); retarget(); tick();
+});
+$('inTitle').addEventListener('input', () => { S.title = $('inTitle').value; save(); applyStage(); });
+$('inEnd').addEventListener('input', () => { S.endMsg = $('inEnd').value; save(); lastClock = null; tick(); });
+$('inBeep').addEventListener('change', () => { S.beep = $('inBeep').checked; save(); });
+$('btnTestBeep').addEventListener('click', beep);
+
+// ---------- Start ----------
+function renderAll() {
+  $('inTime').value = S.time;
+  $('inMinutes').value = S.minutes;
+  $('inTitle').value = S.title;
+  $('inEnd').value = S.endMsg;
+  $('inBeep').checked = !!S.beep;
+  renderMode(); renderLogo();
+  applyStage(); retarget(); tick();
+}
+renderAll();
+setInterval(tick, 250);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+</script>
+</body>
+</html>

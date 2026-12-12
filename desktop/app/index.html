@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:">
+<title>MKW Countdown</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f2f2f4; --panel: #ffffff; --text: #1c1c1e; --muted: #6b6b70; --border: #d6d6db; --field: #ffffff;
+    --red: #ff3b30; --green: #1f9d55;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #121214; --panel: #1f1f22; --text: #f2f2f4; --muted: #a0a0a8; --border: #3a3a40; --field: #2a2a2e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.4 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  header { max-width: 1100px; margin: 0 auto; padding: 16px 16px 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 22px; margin: 0; }
+  header p { margin: 0; color: var(--muted); }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+
+  .preview { width: 100%; max-width: 960px; margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,.25); }
+  .show-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 24px; }
+  .btn-show { background: var(--red); color: #fff; border: 0; border-radius: 12px; font: 700 20px/1 inherit; font-family: inherit; padding: 18px 28px; min-height: 60px; cursor: pointer; }
+  .btn-show:hover { filter: brightness(1.08); }
+  .btn-show.on { background: #555; }
+
+  /* Show screen (used for preview and the countdown window) */
+  #stage { position: relative; width: 100%; height: 100%; container-type: size; background: #000 center / cover no-repeat; color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; padding: 4cqh 4cqw; text-align: center; overflow: hidden;
+    --k: 1; }
+  #stage img.logo { max-height: 22cqh; max-width: 40cqw; object-fit: contain; }
+  #stage .title { font-size: min(6cqw, 9cqh); font-weight: 600; line-height: 1.15; }
+  #stage .clock { font-size: calc(min(24cqw, 42cqh) * var(--k)); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #stage .clock.long { font-size: calc(min(18cqw, 36cqh) * var(--k)); }
+  #stage .clock.end { font-size: min(10cqw, 20cqh); white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+  #stage .msg { font-size: min(4.5cqw, 8cqh); min-height: 1.2em; overflow-wrap: anywhere; }
+  #stage .paused { position: absolute; top: 3cqh; left: 3cqw; font-size: max(10px, 2cqw); background: rgba(0,0,0,.6); color: #fff; padding: .3em .7em; border-radius: .4em; }
+  #stage .wm { position: absolute; right: 2cqw; bottom: 2cqh; font: 700 max(9px, 1.6cqw) 'Inter', system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.45); padding: .3em .6em; border-radius: .4em; opacity: .75; }
+  [hidden] { display: none !important; }
+
+  /* Countdown window (?mode=show): only the stage, filling the window */
+  html.win, body.win { background: transparent; overflow: hidden; cursor: none; }
+  body.win header, body.win footer, body.win .show-row, body.win .hint, body.win .cards { display: none; }
+  body.win main { max-width: none; padding: 0; }
+  body.win .preview { position: fixed; inset: 0; max-width: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  body.win.over #stage { text-shadow: 0 0 .12em #000, 0 0 .35em #000; }
+  /* Pro top / bottom strip: one row */
+  body.place-top #stage, body.place-bottom #stage { flex-direction: row; gap: 3cqw; padding: 8cqh 3cqw; }
+  body.place-top #stage img.logo, body.place-bottom #stage img.logo { max-height: 80cqh; max-width: 18cqw; }
+  body.place-top #stage .title, body.place-bottom #stage .title { font-size: 26cqh; white-space: nowrap; }
+  body.place-top #stage .clock, body.place-bottom #stage .clock,
+  body.place-top #stage .clock.long, body.place-bottom #stage .clock.long { font-size: calc(70cqh * var(--k)); }
+  body.place-top #stage .clock.end, body.place-bottom #stage .clock.end { font-size: 45cqh; white-space: nowrap; }
+  body.place-top #stage .msg, body.place-bottom #stage .msg { font-size: 24cqh; min-height: 0; max-width: 40cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Controls */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { font-size: 18px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .pro { background: var(--green); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; letter-spacing: .04em; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  fieldset:disabled { opacity: .5; }
+  .lock-note { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+  label.f { display: block; margin: 10px 0 4px; font-weight: 600; }
+  input[type=text], input[type=time], input[type=number], select, input[type=password] {
+    width: 100%; min-height: 44px; padding: 8px 10px; font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+  input[type=color] { width: 64px; min-height: 44px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); }
+  button.b, label.b { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 8px 14px; font: inherit; font-weight: 600;
+    color: var(--text); background: var(--field); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+  button.b:disabled { cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .row > .grow { flex: 1 1 140px; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; cursor: pointer; }
+  .check input { width: 24px; height: 24px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; background: var(--field); }
+  .seg input { width: 20px; height: 20px; }
+  .seg label.disabled { opacity: .5; cursor: default; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .list-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .list-row select, .list-row input[type=time] { flex: 1 1 0; }
+  .list-row input[type=text] { flex: 3 1 0; }
+  .list-row input[type=number] { flex: 0 0 84px; width: 84px; }
+  .logo-thumb { max-height: 64px; max-width: 160px; background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: 6px; }
+  .status { margin-top: 8px; font-size: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MKW Countdown</h1>
+  <p>Big countdown for your TV or projector. Works offline.</p>
+</header>
+<main>
+  <div class="preview">
+    <div id="stage" aria-live="off">
+      <img class="logo" id="stLogo" alt="" hidden>
+      <div class="title" id="stTitle"></div>
+      <div class="clock" id="stClock">--:--</div>
+      <div class="msg" id="stMsg"></div>
+      <div class="paused" id="stPaused" hidden>Paused</div>
+      <div class="wm" id="stWm">MKW Countdown</div>
+    </div>
+  </div>
+  <div class="show-row">
+    <button class="btn-show" id="btnShow" type="button">Start countdown</button>
+    <button class="b" id="btnPause" type="button">Pause</button>
+  </div>
+  <p class="muted hint" style="text-align:center;margin-top:-12px">Ctrl+Alt+C starts or stops the countdown, Ctrl+Alt+P pauses. They work while PowerPoint is open. Esc in this window stops it.</p>
+
+  <div class="cards">
+    <section class="card">
+      <h2>Countdown</h2>
+      <div class="seg" role="radiogroup" aria-label="Countdown type">
+        <label><input type="radio" name="mode" value="time"> At a time</label>
+        <label><input type="radio" name="mode" value="minutes"> For a number of minutes</label>
+        <label id="modeSchedLabel"><input type="radio" name="mode" value="schedule"> Weekly schedule <span class="pro">PRO</span></label>
+      </div>
+      <div id="boxTime">
+        <label class="f" for="inTime">Start time</label>
+        <input type="time" id="inTime">
+      </div>
+      <div id="boxMinutes">
+        <label class="f" for="inMinutes">Minutes</label>
+        <input type="number" id="inMinutes" min="1" max="999" step="1">
+        <div class="row">
+          <button class="b" type="button" id="btnStart">Start</button>
+          <button class="b" type="button" id="btnReset">Reset</button>
+        </div>
+      </div>
+      <p class="muted" id="nextInfo"></p>
+      <label class="f" for="inTitle">Title above the clock</label>
+      <input type="text" id="inTitle" maxlength="120">
+      <label class="f" for="inEnd">Message at zero</label>
+      <input type="text" id="inEnd" maxlength="120">
+      <label class="check"><input type="checkbox" id="inBeep"> Short beep at zero</label>
+      <div class="row"><button class="b" type="button" id="btnTestBeep">Test beep</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Screen</h2>
+      <label class="f" for="inDisplay">Show the countdown on</label>
+      <select id="inDisplay"></select>
+      <label class="f" id="placeLabel">Placement</label>
+      <div class="seg" role="radiogroup" aria-labelledby="placeLabel">
+        <label><input type="radio" name="place" value="full"> Full screen</label>
+        <label class="pro-place"><input type="radio" name="place" value="bottom"> Bottom strip <span class="pro">PRO</span></label>
+        <label class="pro-place"><input type="radio" name="place" value="top"> Top strip <span class="pro">PRO</span></label>
+        <label class="pro-place"><input type="radio" name="place" value="corner"> Corner box <span class="pro">PRO</span></label>
+      </div>
+      <p class="muted">PRO strips and the corner box are see-through and float over your slides (PowerPoint, ProPresenter). Clicks go through to the slides.</p>
+    </section>
+
+    <section class="card">
+      <h2>Your logo</h2>
+      <p class="muted">PNG works best. A plain white background is removed for you.</p>
+      <div class="row">
+        <label class="b" for="inLogo">Choose logo</label>
+        <input type="file" id="inLogo" accept="image/*" hidden>
+        <button class="b" type="button" id="btnLogoRemove">Remove logo</button>
+      </div>
+      <div class="row"><img id="logoThumb" class="logo-thumb" alt="Your logo" hidden></div>
+      <div class="status" id="logoStatus"></div>
+    </section>
+
+    <section class="card">
+      <h2>Weekly schedule <span class="pro">PRO</span></h2>
+      <p class="lock-note" data-lock>Unlock Pro to use this.</p>
+      <fieldset class="pro-only">
+        <p class="muted">Pick "Weekly schedule" above. The app counts down to the next time on this list.</p>
+        <div id="schedList"></div>
+        <div class="row"><button class="b" type="button" id="btnSchedAdd">Add time</button></div>
+      </fieldset>
+    </section>
+
+    <section class="card">
+      <h2>Rotating messages <span class="pro">PRO</span></h2>
+      <p class="lock-note" data-lock>Unlock Pro to use this.</p>
+      <fieldset class="pro-only">
+        <p class="muted">Shown under the clock, one at a time, for the number of seconds you set.</p>
+        <div id="msgList"></div>
+        <div class="row"><button class="b" type="button" id="btnMsgAdd">Add message</button></div>
+      </fieldset>
+    </section>
+
+    <section class="card">
+      <h2>Look <span class="pro">PRO</span></h2>
+      <p class="lock-note" data-lock>Unlock Pro to use this.</p>
+      <fieldset class="pro-only">
+        <div class="row"><input type="color" id="inFg" aria-label="Text colour"> <span>Text colour</span></div>
+        <label class="f" for="inBgType">Background (full screen)</label>
+        <select id="inBgType">
+          <option value="black">Black</option>
+          <option value="color">Colour</option>
+          <option value="image">Image</option>
+        </select>
+        <div class="row" id="boxBgColor"><input type="color" id="inBg" aria-label="Background colour"> <span>Background colour</span></div>
+        <div class="row" id="boxBgImage">
+          <label class="b" for="inBgImg">Choose image</label>
+          <input type="file" id="inBgImg" accept="image/*" hidden>
+          <button class="b" type="button" id="btnBgRemove">Remove image</button>
+        </div>
+        <label class="f" for="inFont">Font</label>
+        <select id="inFont">
+          <option value="Inter">Inter</option>
+          <option value="Bungee">Bungee</option>
+          <option value="Press Start 2P">Press Start 2P</option>
+          <option value="Pacifico">Pacifico</option>
+          <option value="system">System</option>
+        </select>
+        <div class="status" id="bgStatus"></div>
+      </fieldset>
+    </section>
+
+    <section class="card">
+      <h2>Unlock Pro <span class="pro">PRO</span></h2>
+      <div id="proBox">
+        <label class="f" for="inKey">Licence key</label>
+        <input type="text" id="inKey" autocomplete="off" spellcheck="false" placeholder="Paste the licence key from your Gumroad receipt">
+        <div class="row"><button class="b" type="button" id="btnActivate">Activate Pro</button></div>
+      </div>
+      <div class="status" id="proStatus"></div>
+    </section>
+  </div>
+</main>
+<footer>MKW Countdown. Settings are saved on this PC only.</footer>
+
+<script>
+const SHOW = new URLSearchParams(location.search).get('mode') === 'show'; // the countdown window
+const api = window.mkw || {};
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const HOLD_MS = 60 * 60 * 1000; // keep the end message this long before moving to the next target
+const FONTS = {
+  'Inter': ["'Inter', system-ui, sans-serif", 1],
+  'Bungee': ["'Bungee', Impact, system-ui, sans-serif", 0.85],
+  'Press Start 2P': ["'Press Start 2P', ui-monospace, monospace", 0.6],
+  'Pacifico': ["'Pacifico', cursive, system-ui, sans-serif", 0.9],
+  'system': ["system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", 1]
+};
+const DEFAULTS = {
+  mode: 'time', time: '10:00', minutes: 5, minutesTarget: 0,
+  title: 'Service starts in', endMsg: 'Welcome!', beep: true,
+  schedule: [{ day: 0, time: '10:00' }],
+  messages: [{ text: 'Please silence your phone', secs: 10 }],
+  fg: '#ffffff', bg: '#000000', bgType: 'black', font: 'Inter',
+  display: null, place: 'full'
+};
+
+// Pro comes only from the main process: licenceStatus() in the control window,
+// and the _pro flag main adds to the settings it sends to the countdown window.
+let pro = false, proLast4 = '';
+let place = 'full';   // countdown window only: placement decided by main
+let running = false;  // control window only: is the countdown window open
+function isPro() { return pro; }
+
+const $ = id => document.getElementById(id);
+const copyDefaults = () => JSON.parse(JSON.stringify(DEFAULTS));
+
+function load() {
+  let s = {};
+  if (!SHOW) { try { s = JSON.parse(localStorage.getItem('sc_settings')) || {}; } catch (e) {} }
+  return Object.assign(copyDefaults(), s);
+}
+let S = load();
+let logoData = '';
+let bgData = '';
+if (!SHOW) { try { logoData = localStorage.getItem('sc_logo') || ''; bgData = localStorage.getItem('sc_bg') || ''; } catch (e) {} }
+
+let target = 0;
+let paused = false, pausedRemaining = 0;
+let armed = false; // true once we have seen time left > 0, so the beep plays only on a real zero crossing
+
+function payload() {
+  return Object.assign({}, S, { logo: logoData, bg: bgData, paused, pausedRemaining });
+}
+function save() {
+  if (SHOW) return;
+  try { localStorage.setItem('sc_settings', JSON.stringify(S)); } catch (e) {}
+  if (api.update) api.update(payload());
+}
+
+// ---------- Time maths (always from the clock, never a tick counter) ----------
+function parseHM(str) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(str || '');
+  if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  return (h < 24 && mi < 60) ? [h, mi] : null;
+}
+function nextAtTime(str, now) {
+  const hm = parseHM(str);
+  if (!hm) return 0;
+  const d = new Date(now);
+  d.setHours(hm[0], hm[1], 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1); // passed today -> tomorrow
+  return d.getTime();
+}
+function nextSchedule(rows, now) {
+  let best = Infinity;
+  for (const r of rows) {
+    const hm = parseHM(r.time);
+    if (!hm) continue;
+    for (let off = 0; off <= 7; off++) {
+      const d = new Date(now);
+      d.setDate(d.getDate() + off);
+      d.setHours(hm[0], hm[1], 0, 0);
+      if (d.getDay() === +r.day && d.getTime() > now) { best = Math.min(best, d.getTime()); break; }
+    }
+  }
+  return best === Infinity ? 0 : best;
+}
+function mode() { return (S.mode === 'schedule' && !isPro()) ? 'time' : S.mode; }
+function computeTarget(now) {
+  const m = mode();
+  if (m === 'minutes') return S.minutesTarget || 0;
+  if (m === 'schedule') return nextSchedule(S.schedule, now);
+  return nextAtTime(S.time, now);
+}
+
+function retarget() {
+  target = computeTarget(Date.now());
+  const info = $('nextInfo');
+  if (mode() === 'minutes') {
+    info.textContent = S.minutesTarget ? 'Running. Press Reset to stop.' : 'Press Start (or Start countdown) to begin.';
+  } else if (target) {
+    info.textContent = 'Counting down to ' + new Date(target).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  } else {
+    info.textContent = mode() === 'schedule' ? 'Add at least one day and time to the weekly schedule.' : 'Enter a start time.';
+  }
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function fmt(ms) {
+  const s = Math.ceil(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
+}
+
+function remainingNow(now) {
+  if (paused) return pausedRemaining;
+  if (mode() === 'minutes' && !S.minutesTarget) return Math.max(1, S.minutes) * 60000;
+  return target ? target - now : NaN;
+}
+
+function currentMessage(now) {
+  if (!isPro()) return '';
+  const list = S.messages.filter(m => m.text && m.text.trim() && +m.secs >= 1);
+  if (!list.length) return '';
+  const total = list.reduce((a, m) => a + Math.round(+m.secs), 0);
+  let t = Math.floor(now / 1000) % total;
+  for (const m of list) {
+    const d = Math.round(+m.secs);
+    if (t < d) return m.text;
+    t -= d;
+  }
+  return list[0].text;
+}
+
+let lastClock = null, lastClass = null, lastMsg = null;
+function tick() {
+  const now = Date.now();
+  if (!paused && mode() !== 'minutes' && target && now > target + HOLD_MS) retarget();
+  const rem = remainingNow(now);
+  let text, cls;
+  if (isNaN(rem)) { text = '--:--'; cls = 'clock'; }
+  else if (rem <= 0) {
+    text = S.endMsg || 'Welcome!'; cls = 'clock end';
+    // The countdown window beeps; the control window only beeps when no countdown window is open
+    if (armed) { armed = false; if (S.beep && (SHOW || !running)) beep(); }
+  } else {
+    text = fmt(rem); cls = rem >= 3600000 ? 'clock long' : 'clock';
+    if (!paused) armed = true;
+  }
+  if (text !== lastClock) { $('stClock').textContent = text; lastClock = text; }
+  if (cls !== lastClass) { $('stClock').className = cls; lastClass = cls; $('stTitle').hidden = cls === 'clock end'; }
+  const msg = currentMessage(now);
+  if (msg !== lastMsg) { $('stMsg').textContent = msg; lastMsg = msg; }
+}
+
+// ---------- Stage look ----------
+function applyStage() {
+  const p = isPro();
+  const over = SHOW && p && place !== 'full'; // see-through over slides
+  const st = $('stage');
+  $('stTitle').textContent = S.title;
+  $('stLogo').hidden = !logoData;
+  if (logoData) $('stLogo').src = logoData;
+  $('stWm').hidden = p;
+  const f = FONTS[p ? S.font : 'Inter'] || FONTS.Inter;
+  st.style.fontFamily = f[0];
+  st.style.setProperty('--k', f[1]);
+  st.style.color = p ? S.fg : '#ffffff';
+  if (over) { st.style.backgroundColor = 'transparent'; st.style.backgroundImage = 'none'; }
+  else if (p && S.bgType === 'color') { st.style.backgroundColor = S.bg; st.style.backgroundImage = 'none'; }
+  else if (p && S.bgType === 'image' && bgData) { st.style.backgroundColor = '#000'; st.style.backgroundImage = 'url("' + bgData + '")'; }
+  else { st.style.backgroundColor = '#000'; st.style.backgroundImage = 'none'; }
+  lastMsg = null;
+}
+
+// ---------- Beep ----------
+let ac = null;
+function ensureAudio() {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch (e) {}
+}
+function beep() {
+  ensureAudio();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.value = 880;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(g).connect(ac.destination);
+  o.start(t); o.stop(t + 0.65);
+}
+
+// ---------- Countdown window (?mode=show) ----------
+if (SHOW) {
+  document.documentElement.classList.add('win');
+  document.body.classList.add('win');
+  $('stage').style.visibility = 'hidden'; // until the first settings arrive
+  ensureAudio(); // main allows audio without a click in this window
+  if (api.onSettings) api.onSettings(s => {
+    pro = !!s._pro;
+    place = pro ? (s.place || 'full') : 'full';
+    logoData = s.logo || '';
+    bgData = s.bg || '';
+    paused = !!s.paused;
+    pausedRemaining = +s.pausedRemaining || 0;
+    S = Object.assign(copyDefaults(), s);
+    const b = document.body.classList;
+    b.remove('place-full', 'place-bottom', 'place-top', 'place-corner');
+    b.add('place-' + place);
+    b.toggle('over', place !== 'full');
+    $('stPaused').hidden = !paused;
+    applyStage(); retarget();
+    lastClock = null; lastClass = null; tick();
+    $('stage').style.visibility = '';
+  });
+}
+
+// ---------- Control window ----------
+function startMinutes() {
+  S.minutesTarget = Date.now() + Math.max(1, S.minutes) * 60000;
+  paused = false; $('stPaused').hidden = true;
+  save(); retarget(); tick();
+}
+function togglePause() {
+  const now = Date.now();
+  if (!paused) {
+    const rem = remainingNow(now);
+    if (isNaN(rem) || rem <= 0) return;
+    pausedRemaining = rem; paused = true;
+  } else {
+    paused = false;
+    if (mode() === 'minutes') S.minutesTarget = now + pausedRemaining;
+    retarget(); // clock-time modes go back to the real time left
+  }
+  $('stPaused').hidden = !paused;
+  $('btnPause').textContent = paused ? 'Resume' : 'Pause';
+  save(); tick();
+}
+function setRunning(r) {
+  running = !!r;
+  $('btnShow').textContent = running ? 'Stop countdown' : 'Start countdown';
+  $('btnShow').classList.toggle('on', running);
+  if (running && mode() === 'minutes' && !S.minutesTarget) startMinutes(); // also when started with Ctrl+Alt+C
+}
+function startShow() {
+  ensureAudio();
+  if (mode() === 'minutes' && !S.minutesTarget) startMinutes();
+  if (api.start) api.start(payload());
+}
+
+// ---------- Images ----------
+function processImage(file, maxSize, removeWhite, type, quality) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error('read'));
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('decode'));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.max(1, Math.round((img.naturalWidth || maxSize) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || maxSize) * scale));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        if (removeWhite) {
+          const d = ctx.getImageData(0, 0, w, h), p = d.data;
+          for (let i = 0; i < p.length; i += 4) {
+            if (p[i] > 235 && p[i + 1] > 235 && p[i + 2] > 235) p[i + 3] = 0;
+          }
+          ctx.putImageData(d, 0, 0);
+        }
+        resolve(c.toDataURL(type, quality));
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function storeImage(key, data) {
+  try {
+    if (data) localStorage.setItem(key, data); else localStorage.removeItem(key);
+    return true;
+  } catch (e) { return false; }
+}
+function renderLogo() {
+  $('logoThumb').hidden = !logoData;
+  if (logoData) $('logoThumb').src = logoData; else $('logoThumb').removeAttribute('src');
+  $('btnLogoRemove').disabled = !logoData;
+}
+
+// ---------- Lists (schedule, messages) ----------
+function removeBtn(label, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'b'; b.textContent = '×';
+  b.setAttribute('aria-label', label);
+  b.addEventListener('click', onClick);
+  return b;
+}
+function renderSchedule() {
+  const box = $('schedList');
+  box.replaceChildren();
+  S.schedule.forEach((r, i) => {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Day');
+    DAYS.forEach((d, n) => { const o = document.createElement('option'); o.value = n; o.textContent = d; sel.appendChild(o); });
+    sel.value = r.day;
+    sel.addEventListener('change', () => { r.day = +sel.value; save(); retarget(); });
+    const t = document.createElement('input'); t.type = 'time'; t.value = r.time; t.setAttribute('aria-label', 'Time');
+    t.addEventListener('change', () => { r.time = t.value; save(); retarget(); });
+    row.append(sel, t, removeBtn('Remove this time', () => { S.schedule.splice(i, 1); save(); renderSchedule(); retarget(); }));
+    box.appendChild(row);
+  });
+}
+function renderMessages() {
+  const box = $('msgList');
+  box.replaceChildren();
+  S.messages.forEach((m, i) => {
+    const row = document.createElement('div'); row.className = 'list-row';
+    const t = document.createElement('input'); t.type = 'text'; t.value = m.text; t.maxLength = 200; t.setAttribute('aria-label', 'Message');
+    t.addEventListener('input', () => { m.text = t.value; save(); lastMsg = null; });
+    const s = document.createElement('input'); s.type = 'number'; s.min = 1; s.max = 3600; s.value = m.secs; s.setAttribute('aria-label', 'Seconds');
+    s.addEventListener('input', () => { m.secs = Math.max(1, Math.round(+s.value || 1)); save(); lastMsg = null; });
+    row.append(t, s, removeBtn('Remove this message', () => { S.messages.splice(i, 1); save(); renderMessages(); lastMsg = null; }));
+    box.appendChild(row);
+  });
+}
+
+// ---------- Cards ----------
+function renderMode() {
+  const p = isPro();
+  document.querySelectorAll('input[name=mode]').forEach(r => { r.checked = (r.value === mode()); });
+  document.querySelector('input[name=mode][value=schedule]').disabled = !p;
+  $('modeSchedLabel').classList.toggle('disabled', !p);
+  $('boxTime').hidden = mode() !== 'time';
+  $('boxMinutes').hidden = mode() !== 'minutes';
+}
+function renderPlace() {
+  const p = isPro();
+  const shown = p ? S.place : 'full';
+  document.querySelectorAll('input[name=place]').forEach(r => {
+    r.checked = r.value === shown;
+    if (r.value !== 'full') r.disabled = !p;
+  });
+  document.querySelectorAll('label.pro-place').forEach(l => l.classList.toggle('disabled', !p));
+}
+function renderLook() {
+  $('inFg').value = S.fg; $('inBg').value = S.bg; $('inBgType').value = S.bgType; $('inFont').value = S.font;
+  $('boxBgColor').hidden = S.bgType !== 'color';
+  $('boxBgImage').hidden = S.bgType !== 'image';
+}
+function renderPro() {
+  const p = isPro();
+  document.querySelectorAll('fieldset.pro-only').forEach(f => { f.disabled = !p; });
+  document.querySelectorAll('[data-lock]').forEach(el => { el.hidden = p; });
+  $('proBox').hidden = p;
+  $('proStatus').textContent = p
+    ? 'Pro is active on this PC' + (proLast4 ? ' (key …' + proLast4 + ')' : '') + '. Thank you!'
+    : 'Free version. Paste the licence key from your Gumroad receipt and press Activate Pro.';
+}
+function renderAll() {
+  $('inTime').value = S.time;
+  $('inMinutes').value = S.minutes;
+  $('inTitle').value = S.title;
+  $('inEnd').value = S.endMsg;
+  $('inBeep').checked = !!S.beep;
+  renderMode(); renderPlace(); renderLogo(); renderSchedule(); renderMessages(); renderLook(); renderPro();
+  applyStage(); retarget(); tick();
+}
+function setPro(info) {
+  pro = !!(info && info.pro);
+  proLast4 = pro && info.last4 ? String(info.last4) : '';
+  renderAll(); save();
+}
+
+async function loadDisplays() {
+  const list = api.displays ? await api.displays() : [];
+  const sel = $('inDisplay');
+  sel.replaceChildren();
+  list.forEach(d => { const o = document.createElement('option'); o.value = String(d.id); o.textContent = d.label; sel.appendChild(o); });
+  if (!list.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'This screen'; sel.appendChild(o); }
+  if (S.display == null || !list.some(d => d.id === S.display)) { const d = list.find(d => d.isDefault); S.display = d ? d.id : null; }
+  if (S.display != null) sel.value = String(S.display);
+  save();
+}
+
+if (!SHOW) {
+  document.addEventListener('pointerdown', ensureAudio);
+  document.addEventListener('keydown', ensureAudio);
+  document.addEventListener('keydown', e => {
+    if (['TEXTAREA', 'INPUT', 'SELECT'].includes(e.target.tagName)) return;
+    if (e.key === 'Escape' && running && api.stop) api.stop();
+  });
+  $('btnShow').addEventListener('click', () => (running ? api.stop && api.stop() : startShow()));
+  // Same path as Ctrl+Alt+P: main sends 'pause' back to this window
+  $('btnPause').addEventListener('click', () => (api.pause ? api.pause() : togglePause()));
+  if (api.onPause) api.onPause(togglePause);
+  if (api.onState) api.onState(setRunning);
+
+  $('inDisplay').addEventListener('change', e => { S.display = e.target.value === '' ? null : +e.target.value; save(); });
+  document.querySelectorAll('input[name=place]').forEach(r => r.addEventListener('change', () => {
+    S.place = r.value; save(); renderPlace();
+  }));
+
+  $('inLogo').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = await processImage(file, 800, true, 'image/png');
+      logoData = data;
+      $('logoStatus').textContent = storeImage('sc_logo', data) ? 'Logo saved.' : 'Logo shown, but it is too big to save. Try a smaller file.';
+    } catch (err) { $('logoStatus').textContent = 'That file could not be opened as an image.'; }
+    renderLogo(); applyStage(); save();
+  });
+  $('btnLogoRemove').addEventListener('click', () => {
+    logoData = ''; storeImage('sc_logo', '');
+    $('logoStatus').textContent = 'Logo removed.';
+    renderLogo(); applyStage(); save();
+  });
+  $('inBgImg').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = await processImage(file, 1920, false, 'image/jpeg', 0.85);
+      bgData = data;
+      $('bgStatus').textContent = storeImage('sc_bg', data) ? 'Background saved.' : 'Background shown, but it is too big to save. Try a smaller file.';
+      S.bgType = 'image'; renderLook();
+    } catch (err) { $('bgStatus').textContent = 'That file could not be opened as an image.'; }
+    applyStage(); save();
+  });
+  $('btnBgRemove').addEventListener('click', () => {
+    bgData = ''; storeImage('sc_bg', '');
+    $('bgStatus').textContent = 'Background image removed.';
+    applyStage(); save();
+  });
+
+  $('btnSchedAdd').addEventListener('click', () => {
+    S.schedule.push({ day: new Date().getDay(), time: '10:00' }); save(); renderSchedule(); retarget();
+  });
+  $('btnMsgAdd').addEventListener('click', () => {
+    S.messages.push({ text: '', secs: 10 }); save(); renderMessages();
+  });
+
+  document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+    S.mode = r.value; paused = false; $('stPaused').hidden = true; $('btnPause').textContent = 'Pause'; armed = false;
+    if (S.mode === 'minutes' && running && !S.minutesTarget) S.minutesTarget = Date.now() + Math.max(1, S.minutes) * 60000;
+    save(); renderMode(); retarget(); tick();
+  }));
+  $('inTime').addEventListener('change', () => { S.time = $('inTime').value; save(); armed = false; retarget(); tick(); });
+  $('inMinutes').addEventListener('input', () => { S.minutes = Math.max(1, Math.round(+$('inMinutes').value || 1)); save(); tick(); });
+  $('btnStart').addEventListener('click', startMinutes);
+  $('btnReset').addEventListener('click', () => {
+    S.minutesTarget = 0; paused = false; $('stPaused').hidden = true; $('btnPause').textContent = 'Pause'; armed = false;
+    save(); retarget(); tick();
+  });
+  $('inTitle').addEventListener('input', () => { S.title = $('inTitle').value; save(); applyStage(); });
+  $('inEnd').addEventListener('input', () => { S.endMsg = $('inEnd').value; save(); lastClock = null; tick(); });
+  $('inBeep').addEventListener('change', () => { S.beep = $('inBeep').checked; save(); });
+  $('btnTestBeep').addEventListener('click', beep);
+
+  $('inFg').addEventListener('input', () => { S.fg = $('inFg').value; save(); applyStage(); });
+  $('inBg').addEventListener('input', () => { S.bg = $('inBg').value; save(); applyStage(); });
+  $('inBgType').addEventListener('change', () => { S.bgType = $('inBgType').value; save(); renderLook(); applyStage(); });
+  $('inFont').addEventListener('change', () => { S.font = $('inFont').value; save(); applyStage(); });
+
+  $('btnActivate').addEventListener('click', async () => {
+    const btn = $('btnActivate'), st = $('proStatus');
+    if (btn.disabled) return;
+    if (!api.activate) { st.textContent = 'Pro can be activated in the Windows app only.'; return; }
+    btn.disabled = true; btn.textContent = 'Checking…';
+    let r;
+    try { r = await api.activate($('inKey').value); } catch (e) { r = { ok: false, message: 'Something went wrong. Please try again.' }; }
+    btn.disabled = false; btn.textContent = 'Activate Pro';
+    if (r && r.ok) { $('inKey').value = ''; setPro(r); }
+    else st.textContent = (r && r.message) || 'That key could not be activated.';
+  });
+
+  renderAll();
+  save();
+  loadDisplays().catch(() => {});
+  if (api.licenceStatus) api.licenceStatus().then(st => { if (st && st.pro) setPro(st); }).catch(() => {});
+}
+
+setInterval(tick, 250);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+</script>
+</body>
+</html>

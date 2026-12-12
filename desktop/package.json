@@ -1,0 +1,32 @@
+{
+  "name": "mkw-countdown",
+  "version": "1.0.0",
+  "description": "MKW Countdown by MKW",
+  "productName": "MKW Countdown",
+  "author": "MKW",
+  "main": "app/main.js",
+  "scripts": {
+    "test": "node --test test/",
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.mkw.countdown",
+    "productName": "MKW Countdown",
+    "files": ["app/**/*", "package.json"],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "MKW-Countdown-v1.0-Portable.exe"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}
