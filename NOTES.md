@@ -65,3 +65,8 @@ Brief: `studio/briefs/service-countdown.md` (see "Update 2026-12-12: web + .exe 
 - Show "Next: Sun 10:30" on the show screen in schedule mode.
 - Option to set the end-message hold time.
 - Setting for strip height.
+
+## Real-world checks by MK
+- [x] 2026-12-12: real Gumroad key (test purchase) unlocks Pro in v1.0.1.
+- [x] 2026-12-12: Pro "Over slides" strip works over a running PowerPoint slideshow.
+- [x] 2026-12-12: Pro stays on after restart with Wi-Fi off.
