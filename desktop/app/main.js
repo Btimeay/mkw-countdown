@@ -4,9 +4,8 @@ const fs = require('fs');
 const { createLicence } = require('./licence');
 
 // Gumroad product_id of "MKW Countdown Pro", from the License key block in Gumroad.
-// MK fills this in after creating "MKW Countdown Pro" on Gumroad.
 // Not a secret. If empty, Activate says Pro is not set up.
-const GUMROAD_PRODUCT_ID = '';
+const GUMROAD_PRODUCT_ID = '4EKbSUUOVciXoAlRMV5wJA==';
 
 // userData folder: %APPDATA%\MKW Countdown (set before the single-instance lock)
 app.setPath('userData', path.join(app.getPath('appData'), 'MKW Countdown'));

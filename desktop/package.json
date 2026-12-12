@@ -1,6 +1,6 @@
 {
   "name": "mkw-countdown",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MKW Countdown by MKW",
   "productName": "MKW Countdown",
   "author": "MKW",
@@ -19,7 +19,7 @@
       "signAndEditExecutable": false
     },
     "portable": {
-      "artifactName": "MKW-Countdown-v1.0-Portable.exe"
+      "artifactName": "MKW-Countdown-v1.0.1-Portable.exe"
     },
     "directories": {
       "output": "dist"
