@@ -1,6 +1,6 @@
 {
   "name": "mkw-countdown",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "MKW Countdown by MKW",
   "productName": "MKW Countdown",
   "author": "MKW",
@@ -13,13 +13,14 @@
   "build": {
     "appId": "com.mkw.countdown",
     "productName": "MKW Countdown",
-    "files": ["app/**/*", "package.json"],
+    "files": ["app/**/*", "build/icon.png", "package.json"],
     "win": {
       "target": "portable",
-      "signAndEditExecutable": false
+      "icon": "build/icon.png",
+      "signAndEditExecutable": true
     },
     "portable": {
-      "artifactName": "MKW-Countdown-v1.0.1-Portable.exe"
+      "artifactName": "MKW-Countdown-v1.0.2-Portable.exe"
     },
     "directories": {
       "output": "dist"

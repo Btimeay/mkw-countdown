@@ -85,6 +85,7 @@ function createShow(kind) {
     alwaysOnTop: true,
     show: false,
     title: 'MKW Countdown',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { ...web, autoplayPolicy: 'no-user-gesture-required' }
   });
   if (over) {
@@ -142,6 +143,7 @@ function createControl() {
     width: 1100,
     height: 900,
     title: 'MKW Countdown',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
     backgroundColor: '#111111',
     autoHideMenuBar: true,
     webPreferences: web
