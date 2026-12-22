@@ -1,4 +1,4 @@
-# MKW Countdown (Windows app)
+# Wansan Countdown (Windows app)
 
 Electron app built on LED Scroller's code. Free + Pro. Brief: `studio/briefs/service-countdown.md`.
 
@@ -8,12 +8,12 @@ Electron app built on LED Scroller's code. Free + Pro. Brief: `studio/briefs/ser
 npm install      # once: downloads Electron and electron-builder
 npm test         # licence tests (no internet needed)
 npm start        # open the app
-npm run dist     # build dist/MKW-Countdown-v1.0-Portable.exe
+npm run dist     # build dist/Wansan-Countdown-v1.0-Portable.exe
 ```
 
 ## Before selling
 
-Create "MKW Countdown Pro" on Gumroad (with licence keys), then paste its product ID into
+Create "Wansan Countdown Pro" on Gumroad (with licence keys), then paste its product ID into
 `GUMROAD_PRODUCT_ID` at the top of `app/main.js`. Until then, Activate Pro says Pro is not set up.
 
 ## Files

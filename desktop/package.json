@@ -1,9 +1,9 @@
 {
   "name": "mkw-countdown",
-  "version": "1.0.2",
-  "description": "MKW Countdown by MKW",
-  "productName": "MKW Countdown",
-  "author": "MKW",
+  "version": "1.0.3",
+  "description": "Wansan Countdown by Wansan",
+  "productName": "Wansan Countdown",
+  "author": "Wansan",
   "main": "app/main.js",
   "scripts": {
     "test": "node --test test/",
@@ -12,7 +12,7 @@
   },
   "build": {
     "appId": "com.mkw.countdown",
-    "productName": "MKW Countdown",
+    "productName": "Wansan Countdown",
     "files": ["app/**/*", "build/icon.png", "package.json"],
     "win": {
       "target": "portable",
@@ -20,7 +20,7 @@
       "signAndEditExecutable": true
     },
     "portable": {
-      "artifactName": "MKW-Countdown-v1.0.2-Portable.exe"
+      "artifactName": "Wansan-Countdown-v1.0.3-Portable.exe"
     },
     "directories": {
       "output": "dist"

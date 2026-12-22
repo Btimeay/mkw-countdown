@@ -7,7 +7,7 @@ const { createLicence } = require('./licence');
 // Not a secret. If empty, Activate says Pro is not set up.
 const GUMROAD_PRODUCT_ID = '4EKbSUUOVciXoAlRMV5wJA==';
 
-// userData folder: %APPDATA%\MKW Countdown (set before the single-instance lock)
+// userData folder keeps the old brand name (MKW) on purpose: it holds each buyer's Pro licence and settings.
 app.setPath('userData', path.join(app.getPath('appData'), 'MKW Countdown'));
 
 let control = null;   // the settings window
@@ -84,7 +84,7 @@ function createShow(kind) {
     hasShadow: false,
     alwaysOnTop: true,
     show: false,
-    title: 'MKW Countdown',
+    title: 'Wansan Countdown',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { ...web, autoplayPolicy: 'no-user-gesture-required' }
   });
@@ -142,7 +142,7 @@ function createControl() {
   control = new BrowserWindow({
     width: 1100,
     height: 900,
-    title: 'MKW Countdown',
+    title: 'Wansan Countdown',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     backgroundColor: '#111111',
     autoHideMenuBar: true,
