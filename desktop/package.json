@@ -6,7 +6,7 @@
   "author": "Wansan",
   "main": "app/main.js",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test",
     "start": "electron .",
     "dist": "electron-builder --win portable"
   },
@@ -20,7 +20,7 @@
       "signAndEditExecutable": true
     },
     "portable": {
-      "artifactName": "Wansan-Countdown-v1.0.3-Portable.exe"
+      "artifactName": "Wansan-Countdown-v${version}-Portable.exe"
     },
     "directories": {
       "output": "dist"
